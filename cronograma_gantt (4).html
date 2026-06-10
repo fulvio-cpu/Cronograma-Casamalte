@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cronograma — Gráfico de Gantt</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;color:#1a1a1a;font-size:14px}
+h1{font-size:20px;font-weight:600}
+.page{max-width:1280px;margin:0 auto;padding:2rem 1.5rem}
+.top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:12px}
+.subtitle{font-size:13px;color:#666;margin-top:4px}
+.btn{background:#fff;border:1px solid #ddd;border-radius:8px;padding:7px 14px;font-size:13px;cursor:pointer;color:#333;display:inline-flex;align-items:center;gap:6px;transition:background .15s}
+.btn:hover{background:#f0eeea}
+.btn-primary{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.btn-primary:hover{background:#333}
+
+/* Stats row */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:1.5rem}
+.stat{background:#fff;border-radius:10px;border:1px solid #e8e6e0;padding:.85rem 1rem}
+.stat-label{font-size:10px;color:#888;margin-bottom:3px;text-transform:uppercase;letter-spacing:.05em}
+.stat-value{font-size:20px;font-weight:700}
+.stat-sub{font-size:10px;margin-top:3px}
+.stat-over{color:#c0392b}
+.stat-under{color:#2a7d2e}
+.stat-eq{color:#888}
+
+/* Phase cards */
+.phase-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:1.5rem}
+.phase-card{background:#fff;border:1px solid #e8e6e0;border-radius:10px;padding:.9rem 1rem}
+.phase-title{font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem}
+.phase-pct{font-size:24px;font-weight:700;margin-bottom:.35rem}
+.phase-bar-bg{height:7px;background:#f0eeea;border-radius:4px;overflow:hidden;margin-bottom:.45rem}
+.phase-bar-fill{height:100%;border-radius:4px;transition:width .5s ease}
+.phase-row{display:flex;justify-content:space-between;font-size:10px;color:#888;margin-top:2px}
+.phase-val{font-weight:600;color:#444}
+
+/* Legend & controls */
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:1rem;align-items:center}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:12px;color:#555}
+.legend-dot{width:11px;height:11px;border-radius:3px}
+.controls{display:flex;gap:8px;margin-bottom:1.25rem;flex-wrap:wrap;align-items:center}
+.filter-label{font-size:12px;color:#888}
+.fbtn{background:#fff;border:1px solid #ddd;border-radius:20px;padding:4px 12px;font-size:12px;cursor:pointer;color:#555}
+.fbtn.on{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+
+/* Gantt table */
+.gantt-wrap{background:#fff;border:1px solid #e8e6e0;border-radius:12px;overflow:auto}
+.gantt-header{display:flex;border-bottom:1px solid #e8e6e0;background:#fafaf8;position:sticky;top:0;z-index:10}
+.col-info{width:220px;min-width:220px;padding:.55rem .9rem;font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;border-right:1px solid #e8e6e0}
+.col-orc{width:90px;min-width:90px;padding:.55rem .6rem;font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;border-right:1px solid #e8e6e0;text-align:right}
+.col-real{width:90px;min-width:90px;padding:.55rem .6rem;font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;border-right:1px solid #e8e6e0;text-align:right}
+.col-entrega{width:90px;min-width:90px;padding:.55rem .6rem;font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;border-right:1px solid #e8e6e0;text-align:center}
+.col-timeline{flex:1;display:flex}
+.month-col{flex:1;padding:.55rem .4rem;font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;text-align:center;border-right:1px solid #e8e6e0}
+.month-col:last-child{border-right:none}
+
+.gantt-row{display:flex;border-bottom:1px solid #f0eeea;min-height:46px;align-items:center;cursor:pointer;transition:background .1s}
+.gantt-row:hover{background:#fafaf8}
+.gantt-row:last-child{border-bottom:none}
+.row-info{width:220px;min-width:220px;padding:.45rem .9rem;border-right:1px solid #f0eeea;display:flex;flex-direction:column;gap:2px}
+.row-name{font-size:12px;font-weight:600;line-height:1.3}
+.row-dept{font-size:10px;color:#888}
+.obs-tag{font-size:10px;color:#e07b20;margin-top:1px}
+.entrega-tag{font-size:10px;color:#1a5fa8;margin-top:1px}
+
+.row-orc{width:90px;min-width:90px;padding:.45rem .6rem;border-right:1px solid #f0eeea;text-align:right;font-size:12px;font-weight:500;color:#444}
+.row-real{width:90px;min-width:90px;padding:.45rem .6rem;border-right:1px solid #f0eeea;text-align:right;font-size:12px;font-weight:600}
+.row-real.over{color:#c0392b}
+.row-real.under{color:#2a7d2e}
+.row-real.zero{color:#bbb}
+.row-entrega{width:90px;min-width:90px;padding:.45rem .6rem;border-right:1px solid #f0eeea;text-align:center;font-size:11px;color:#555}
+.row-timeline{flex:1;position:relative;height:46px;display:flex;align-items:center}
+.gantt-bar{position:absolute;height:22px;border-radius:5px;display:flex;align-items:center;padding:0 7px;font-size:10px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:opacity .15s}
+.gantt-bar:hover{opacity:.82}
+.bar-done{background:#3a7d2e}
+.bar-progress{background:#1a5fa8}
+.bar-wait{background:#aaa}
+
+.badge{font-size:10px;padding:2px 7px;border-radius:20px;font-weight:600;white-space:nowrap}
+.badge-done{background:#e6f5e2;color:#2a6020}
+.badge-progress{background:#e3eef9;color:#1a5fa8}
+.badge-wait{background:#f0eeea;color:#777}
+
+/* Edit panel */
+.edit-panel{display:none;background:#fafaf8;border-top:1px solid #e8e6e0;padding:1rem 1.1rem}
+.edit-panel.open{display:block}
+.ep-section{font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px}
+.ep-section+.ep-section{margin-top:14px}
+.ep-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:4px}
+.ep-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:4px}
+.ef{display:flex;flex-direction:column;gap:3px}
+.ef.full{grid-column:1/-1}
+.ef label{font-size:10px;color:#888;font-weight:600}
+.ef input,.ef select{font-size:12px;padding:6px 8px;border-radius:7px;border:1px solid #ddd;background:#fff;color:#1a1a1a}
+.ef input:focus,.ef select:focus{outline:none;border-color:#999}
+.ef .diff{font-size:10px;margin-top:2px;font-weight:600}
+.ep-actions{display:flex;gap:8px;margin-top:12px;align-items:center}
+.save-ep{background:#1a1a1a;border:none;border-radius:7px;padding:6px 16px;font-size:12px;font-weight:600;cursor:pointer;color:#fff}
+.del-ep{background:transparent;border:1px solid #f0b4b4;border-radius:7px;padding:6px 12px;font-size:11px;cursor:pointer;color:#c0392b}
+.divider{height:1px;background:#e8e6e0;margin:10px 0}
+
+/* Modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:14px;border:1px solid #e0deda;padding:1.5rem;width:460px;max-width:95vw;max-height:92vh;overflow-y:auto}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:1.25rem}
+.modal-sec{font-size:10px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.06em;margin:14px 0 8px}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mf{display:flex;flex-direction:column;gap:4px}
+.mf.full{grid-column:1/-1}
+.mf label{font-size:10px;color:#888;font-weight:600}
+.mf input,.mf select{font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid #ddd;background:#fafaf8;color:#1a1a1a;width:100%}
+.mf input:focus,.mf select:focus{outline:none;border-color:#999}
+.modal-actions{display:flex;gap:8px;margin-top:1.25rem;justify-content:flex-end}
+.mcancel{background:transparent;border:1px solid #ddd;border-radius:8px;padding:7px 16px;font-size:13px;cursor:pointer;color:#555}
+.madd{background:#1a1a1a;border:none;border-radius:8px;padding:7px 16px;font-size:13px;font-weight:600;cursor:pointer;color:#fff}
+
+@media(max-width:780px){
+  .stats{grid-template-columns:1fr 1fr}
+  .phase-grid{grid-template-columns:1fr 1fr}
+  .col-info,.row-info{width:150px;min-width:150px}
+  .col-orc,.row-orc,.col-real,.row-real,.col-entrega,.row-entrega{width:70px;min-width:70px}
+  .ep-grid{grid-template-columns:1fr 1fr}
+  .ep-grid3{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <div>
+      <h1>📅 Cronograma de Operações</h1>
+      <div class="subtitle">Gráfico de Gantt — Cervejaria &nbsp;|&nbsp; Abr – Set 2026</div>
+    </div>
+    <button class="btn btn-primary" onclick="openModal()">+ Nova tarefa</button>
+  </div>
+
+  <!-- Summary stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Total orçado</div>
+      <div class="stat-value" id="s-total">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Total realizado</div>
+      <div class="stat-value" id="s-realizado">—</div>
+      <div class="stat-sub" id="s-diff-total">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Pré-brassagem (orçado)</div>
+      <div class="stat-value" id="s-pre">—</div>
+      <div class="stat-sub" id="s-pre-real">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Total tarefas</div>
+      <div class="stat-value" id="s-count">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Concluídas</div>
+      <div class="stat-value" id="s-done">—</div>
+    </div>
+  </div>
+
+  <!-- Phase progress -->
+  <div id="phase-section" style="margin-bottom:1.5rem"></div>
+
+  <!-- Legend & filters -->
+  <div class="legend">
+    <span class="filter-label">Status:</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#3a7d2e"></span>Concluído</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#1a5fa8"></span>Em andamento</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#aaa"></span>Aguardando</span>
+  </div>
+  <div class="controls">
+    <span class="filter-label">Filtrar:</span>
+    <button class="fbtn on" onclick="setFilter('todos',this)">Todos</button>
+    <button class="fbtn" onclick="setFilter('Concluído',this)">Concluídos</button>
+    <button class="fbtn" onclick="setFilter('Em andamento',this)">Em andamento</button>
+    <button class="fbtn" onclick="setFilter('Aguardando',this)">Aguardando</button>
+  </div>
+
+  <!-- Gantt -->
+  <div class="gantt-wrap">
+    <div class="gantt-header">
+      <div class="col-info">Tarefa</div>
+      <div class="col-orc">Orçado</div>
+      <div class="col-real">Realizado</div>
+      <div class="col-entrega">Previsão entrega</div>
+      <div class="col-timeline" id="month-headers"></div>
+    </div>
+    <div id="gantt-body"></div>
+  </div>
+</div>
+
+<!-- Modal nova tarefa -->
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-title">Nova tarefa</div>
+    <div class="modal-sec">Informações gerais</div>
+    <div class="modal-grid">
+      <div class="mf full"><label>Nome da tarefa</label><input id="m-name" type="text" placeholder="Ex: Manutenção bomba"></div>
+      <div class="mf"><label>Departamento / Fornecedor</label><input id="m-dept" type="text" placeholder="Ex: Produção"></div>
+      <div class="mf"><label>Status</label>
+        <select id="m-status">
+          <option>Aguardando</option><option>Em andamento</option><option>Concluído</option>
+        </select>
+      </div>
+      <div class="mf"><label>Data início</label><input id="m-start" type="date"></div>
+      <div class="mf"><label>Data fim / Conclusão</label><input id="m-end" type="date"></div>
+      <div class="mf full"><label>Observação</label><input id="m-obs" type="text" placeholder="Ex: requisito para produção"></div>
+    </div>
+    <div class="modal-sec">Financeiro</div>
+    <div class="modal-grid">
+      <div class="mf"><label>Valor orçado (R$)</label><input id="m-budget" type="number" placeholder="0"></div>
+      <div class="mf"><label>Valor realizado (R$)</label><input id="m-realizado" type="number" placeholder="0 — preencher após compra"></div>
+    </div>
+    <div class="modal-sec">Logística</div>
+    <div class="modal-grid">
+      <div class="mf"><label>Previsão de entrega</label><input id="m-entrega" type="date"></div>
+      <div class="mf"><label>Local de entrega</label><input id="m-local" type="text" placeholder="Ex: Fábrica"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="mcancel" onclick="closeModal()">Cancelar</button>
+      <button class="madd" onclick="addTask()">Adicionar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MONTHS=['Abr','Mai','Jun','Jul','Ago','Set'];
+const START=new Date('2026-04-01').getTime();
+const END=new Date('2026-09-30').getTime();
+const RANGE=END-START;
+
+let tasks=[
+  {id:1,name:'Gás — GLP',dept:'GLP',start:'2026-04-15',end:'2026-04-15',budget:1900,realizado:0,entrega:'',local:'',status:'Concluído',obs:''},
+  {id:2,name:'Energia',dept:'Compra Energia',start:'2026-04-15',end:'2026-06-30',budget:0,realizado:0,entrega:'',local:'',status:'Em andamento',obs:''},
+  {id:3,name:'Refrigeração — Compressor 1',dept:'Compressor 1 e automação',start:'2026-04-01',end:'2026-06-05',budget:4000,realizado:0,entrega:'',local:'',status:'Concluído',obs:''},
+  {id:4,name:'Refrigeração — Etanol',dept:'Etanol',start:'2026-06-12',end:'2026-06-30',budget:4000,realizado:0,entrega:'',local:'',status:'Em andamento',obs:'requisito para produção'},
+  {id:5,name:'Insumos — Sais',dept:'Sais',start:'2026-06-12',end:'2026-06-12',budget:800,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:6,name:'Químicos — Soda e peracético',dept:'Químicos',start:'2026-06-12',end:'2026-06-12',budget:1500,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:7,name:'Insumos — Enzimas e clarificante',dept:'Enzimas',start:'2026-06-12',end:'2026-06-30',budget:1200,realizado:0,entrega:'',local:'',status:'Em andamento',obs:''},
+  {id:8,name:'Controles de temperaturas',dept:'Fábrica',start:'2026-06-15',end:'2026-06-15',budget:300,realizado:0,entrega:'',local:'',status:'Aguardando',obs:'requisito para produção'},
+  {id:9,name:'Limpeza / Organização',dept:'Fábrica',start:'2026-06-15',end:'2026-06-15',budget:500,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:10,name:'Insumos — Pilsen',dept:'Pilsen',start:'2026-06-15',end:'2026-06-15',budget:2500,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:11,name:'Insumos — Session IPA',dept:'Session IPA',start:'2026-06-15',end:'2026-06-15',budget:3600,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:12,name:'Licenças — Cetesb taxa LO',dept:'Cetesb',start:'2026-06-15',end:'2026-07-31',budget:1675.5,realizado:0,entrega:'',local:'',status:'Em andamento',obs:''},
+  {id:13,name:'Alcoômetro e densímetro',dept:'Produção',start:'2026-06-15',end:'2026-06-15',budget:200,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:14,name:'Compra Vedações — Fermentação',dept:'Fermentação',start:'2026-06-16',end:'2026-06-16',budget:600,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:15,name:'Refrigeração — Controle de nível',dept:'Controle de nível',start:'2026-06-17',end:'2026-06-30',budget:2000,realizado:0,entrega:'',local:'',status:'Em andamento',obs:'requisito para produção'},
+  {id:16,name:'Previsão de Brassagem',dept:'Produção',start:'2026-06-24',end:'2026-06-24',budget:0,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:17,name:'Gás — GO2',dept:'GO2',start:'2026-06-25',end:'2026-06-25',budget:1500,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:18,name:'Serviço LO — Cetesb',dept:'Cetesb',start:'2026-06-30',end:'2026-07-30',budget:1600,realizado:0,entrega:'',local:'',status:'Em andamento',obs:''},
+  {id:19,name:'Previsão de Leads Clube',dept:'Comercial/MKT',start:'2026-07-01',end:'2026-07-01',budget:0,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:20,name:'Manutenção Lavadora Barris',dept:'Produção',start:'2026-07-10',end:'2026-07-10',budget:1200,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:21,name:'Evento Reinauguração',dept:'Comercial/MKT',start:'2026-07-16',end:'2026-07-16',budget:0,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:22,name:'Análise de água',dept:'Produção',start:'2026-08-10',end:'2026-08-10',budget:800,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+  {id:23,name:'Refrigeração — Compressor 2',dept:'Compressor 2',start:'2026-09-05',end:'2026-09-05',budget:2500,realizado:0,entrega:'',local:'',status:'Aguardando',obs:''},
+];
+let nextId=24;
+let filterStatus='todos';
+let expandedId=null;
+
+function pct(d){const t=new Date(d).getTime();return Math.max(0,Math.min(100,((t-START)/RANGE)*100));}
+function fmtR(v){if(!v||v===0)return'—';return'R$ '+Math.round(v).toLocaleString('pt-BR');}
+function fmtDate(d){if(!d)return'—';const p=d.split('-');const m=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];return p[2]+'/'+m[parseInt(p[1])-1];}
+function barCls(s){return s==='Concluído'?'bar-done':s==='Em andamento'?'bar-progress':'bar-wait';}
+function bdgCls(s){return s==='Concluído'?'badge-done':s==='Em andamento'?'badge-progress':'badge-wait';}
+
+function diffLabel(orc,real){
+  if(!real||real===0)return'';
+  const d=real-orc;
+  if(d>0)return`<span class="stat-over">+R$ ${Math.round(d).toLocaleString('pt-BR')} acima</span>`;
+  if(d<0)return`<span class="stat-under">R$ ${Math.round(Math.abs(d)).toLocaleString('pt-BR')} abaixo</span>`;
+  return`<span class="stat-eq">No valor exato</span>`;
+}
+
+function realCls(orc,real){
+  if(!real||real===0)return'zero';
+  return real>orc?'over':'under';
+}
+
+/* Phase calculations */
+function phaseStats(list){
+  const total=list.length;
+  const done=list.filter(t=>t.status==='Concluído').length;
+  const pct=total>0?Math.round((done/total)*100):0;
+  const orc=list.reduce((s,t)=>s+(t.budget||0),0);
+  const real=list.filter(t=>t.realizado>0).reduce((s,t)=>s+(t.realizado||0),0);
+  return{total,done,pct,orc,real};
+}
+
+function getPhases(){
+  const brassagem=tasks.find(t=>t.name.toLowerCase().includes('brassagem'));
+  const inaug=tasks.find(t=>t.name.toLowerCase().includes('reinaugura'));
+  const bDate=brassagem?brassagem.start:null;
+  const iDate=inaug?inaug.start:null;
+  const pre=bDate?tasks.filter(t=>t.start<bDate):[];
+  const preI=bDate&&iDate?tasks.filter(t=>t.start>=bDate&&t.start<iDate):[];
+  const posI=iDate?tasks.filter(t=>t.start>=iDate):[];
+  return[
+    {label:'Pré-brassagem',color:'#1a5fa8',stats:phaseStats(pre)},
+    {label:'Pré-inauguração',color:'#854F0B',stats:phaseStats(preI)},
+    {label:'Pós-inauguração',color:'#3a7d2e',stats:phaseStats(posI)},
+    {label:'Projeto total',color:'#1a1a1a',stats:phaseStats(tasks)},
+  ];
+}
+
+function renderPhases(){
+  const phases=getPhases();
+  document.getElementById('phase-section').innerHTML=
+    `<div class="phase-grid">${phases.map(p=>{
+      const s=p.stats;
+      const dif=s.real>0?s.real-s.orc:null;
+      const difTxt=dif!==null?(dif>0?`<span style="color:#c0392b">+R$ ${Math.round(dif).toLocaleString('pt-BR')}</span>`:`<span style="color:#2a7d2e">-R$ ${Math.round(Math.abs(dif)).toLocaleString('pt-BR')}</span>`):'';
+      return`<div class="phase-card">
+        <div class="phase-title">${p.label}</div>
+        <div class="phase-pct" style="color:${p.color}">${s.pct}%</div>
+        <div class="phase-bar-bg"><div class="phase-bar-fill" style="width:${s.pct}%;background:${p.color}"></div></div>
+        <div class="phase-row"><span>${s.done}/${s.total} tarefas</span></div>
+        ${s.orc>0?`<div class="phase-row"><span>Orçado</span><span class="phase-val">R$ ${Math.round(s.orc).toLocaleString('pt-BR')}</span></div>`:''}
+        ${s.real>0?`<div class="phase-row"><span>Realizado</span><span class="phase-val">R$ ${Math.round(s.real).toLocaleString('pt-BR')}</span></div>`:''}
+        ${difTxt?`<div class="phase-row" style="margin-top:1px"><span>Diferença</span><span>${difTxt}</span></div>`:''}
+      </div>`;
+    }).join('')}</div>`;
+}
+
+function render(){
+  const filtered=filterStatus==='todos'?tasks:tasks.filter(t=>t.status===filterStatus);
+  const totalOrc=tasks.reduce((s,t)=>s+(t.budget||0),0);
+  const totalReal=tasks.filter(t=>t.realizado>0).reduce((s,t)=>s+(t.realizado||0),0);
+  const done=tasks.filter(t=>t.status==='Concluído').length;
+
+  const brassagem=tasks.find(t=>t.name.toLowerCase().includes('brassagem'));
+  const preOrc=brassagem?tasks.filter(t=>t.start<brassagem.start).reduce((s,t)=>s+(t.budget||0),0):0;
+  const preReal=brassagem?tasks.filter(t=>t.start<brassagem.start&&t.realizado>0).reduce((s,t)=>s+(t.realizado||0),0):0;
+
+  document.getElementById('s-total').textContent=fmtR(totalOrc);
+  document.getElementById('s-realizado').textContent=totalReal>0?fmtR(totalReal):'R$ 0';
+  document.getElementById('s-diff-total').innerHTML=diffLabel(totalOrc,totalReal);
+  document.getElementById('s-pre').textContent=fmtR(preOrc);
+  document.getElementById('s-pre-real').innerHTML=preReal>0?`Realizado: <strong>R$ ${Math.round(preReal).toLocaleString('pt-BR')}</strong>`:'<span style="color:#bbb">Nenhum realizado</span>';
+  document.getElementById('s-count').textContent=tasks.length;
+  document.getElementById('s-done').textContent=done+' / '+tasks.length;
+
+  renderPhases();
+
+  const mh=document.getElementById('month-headers');
+  mh.innerHTML='';
+  MONTHS.forEach(m=>{const d=document.createElement('div');d.className='month-col';d.textContent=m;mh.appendChild(d);});
+
+  const body=document.getElementById('gantt-body');
+  body.innerHTML='';
+
+  filtered.forEach(t=>{
+    const wrapper=document.createElement('div');
+    const row=document.createElement('div');
+    row.className='gantt-row';
+    row.onclick=()=>toggleEdit(t.id);
+
+    const l=pct(t.start);
+    const r=pct(t.end);
+    const w=Math.max(r-l,1.2);
+    const rc=realCls(t.budget,t.realizado);
+
+    row.innerHTML=`
+      <div class="row-info">
+        <div class="row-name">${t.name}</div>
+        <div class="row-dept">${t.dept}</div>
+        ${t.obs?`<div class="obs-tag">⚠ ${t.obs}</div>`:''}
+        ${t.entrega?`<div class="entrega-tag">📦 Entrega: ${fmtDate(t.entrega)}${t.local?' — '+t.local:''}</div>`:''}
+      </div>
+      <div class="row-orc">${fmtR(t.budget)}</div>
+      <div class="row-real ${rc}">${t.realizado>0?fmtR(t.realizado):'—'}</div>
+      <div class="row-entrega">${t.entrega?fmtDate(t.entrega):'—'}</div>
+      <div class="row-timeline">
+        <div class="gantt-bar ${barCls(t.status)}" style="left:${l}%;width:${w}%" title="${t.name}">
+          ${w>8?`<span style="background:rgba(255,255,255,.2);padding:1px 5px;border-radius:3px;font-size:9px">${t.status}</span>`:''}
+        </div>
+      </div>`;
+
+    const ep=document.createElement('div');
+    ep.className='edit-panel'+(expandedId===t.id?' open':'');
+
+    const difHtml=(t.realizado>0&&t.budget>0)?()=>{
+      const d=t.realizado-t.budget;
+      const cls=d>0?'color:#c0392b':'color:#2a7d2e';
+      return`<div class="diff" style="${cls}">${d>0?'▲':'▼'} R$ ${Math.round(Math.abs(d)).toLocaleString('pt-BR')} ${d>0?'acima':'abaixo'} do orçado</div>`;
+    }:()=>'';
+
+    ep.innerHTML=`
+      <div class="ep-section">Informações gerais</div>
+      <div class="ep-grid">
+        <div class="ef full"><label>Nome</label><input type="text" value="${t.name}" onchange="upd(${t.id},'name',this.value)"></div>
+        <div class="ef"><label>Departamento / Fornecedor</label><input type="text" value="${t.dept}" onchange="upd(${t.id},'dept',this.value)"></div>
+        <div class="ef"><label>Status</label>
+          <select onchange="upd(${t.id},'status',this.value)">
+            <option ${t.status==='Aguardando'?'selected':''}>Aguardando</option>
+            <option ${t.status==='Em andamento'?'selected':''}>Em andamento</option>
+            <option ${t.status==='Concluído'?'selected':''}>Concluído</option>
+          </select>
+        </div>
+        <div class="ef"><label>Data início</label><input type="date" value="${t.start}" onchange="upd(${t.id},'start',this.value)"></div>
+        <div class="ef"><label>Data fim / Conclusão</label><input type="date" value="${t.end}" onchange="upd(${t.id},'end',this.value)"></div>
+        <div class="ef full"><label>Observação</label><input type="text" value="${t.obs||''}" onchange="upd(${t.id},'obs',this.value)"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="ep-section">Financeiro</div>
+      <div class="ep-grid3">
+        <div class="ef"><label>Valor orçado (R$)</label><input type="number" value="${t.budget||''}" placeholder="0" onchange="upd(${t.id},'budget',parseFloat(this.value)||0)"></div>
+        <div class="ef"><label>Valor realizado (R$)</label><input type="number" value="${t.realizado||''}" placeholder="Preencher após compra" onchange="upd(${t.id},'realizado',parseFloat(this.value)||0)">
+          ${difHtml()}
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="ep-section">Logística de entrega</div>
+      <div class="ep-grid3">
+        <div class="ef"><label>Previsão de entrega</label><input type="date" value="${t.entrega||''}" onchange="upd(${t.id},'entrega',this.value)"></div>
+        <div class="ef"><label>Local de entrega</label><input type="text" value="${t.local||''}" placeholder="Ex: Fábrica" onchange="upd(${t.id},'local',this.value)"></div>
+      </div>
+      <div class="ep-actions">
+        <button class="save-ep" onclick="toggleEdit(${t.id})">✓ Salvar e fechar</button>
+        <button class="del-ep" onclick="deleteTask(${t.id})">Excluir tarefa</button>
+      </div>`;
+
+    wrapper.appendChild(row);
+    wrapper.appendChild(ep);
+    body.appendChild(wrapper);
+  });
+}
+
+function toggleEdit(id){
+  expandedId=expandedId===id?null:id;
+  render();
+  if(expandedId){setTimeout(()=>{const ep=document.querySelector('.edit-panel.open');if(ep)ep.scrollIntoView({behavior:'smooth',block:'nearest'});},50);}
+}
+function upd(id,field,val){const t=tasks.find(x=>x.id===id);if(t){t[field]=val;render();}}
+function deleteTask(id){if(!confirm('Excluir esta tarefa?'))return;tasks=tasks.filter(x=>x.id!==id);expandedId=null;render();}
+function setFilter(f,btn){filterStatus=f;document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('on'));btn.classList.add('on');expandedId=null;render();}
+function openModal(){document.getElementById('modal').classList.add('open');}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+
+function addTask(){
+  const name=document.getElementById('m-name').value.trim();
+  if(!name){alert('Informe o nome da tarefa');return;}
+  const s=document.getElementById('m-start').value||'2026-06-01';
+  const e=document.getElementById('m-end').value||s;
+  tasks.push({
+    id:nextId++,name,
+    dept:document.getElementById('m-dept').value||'—',
+    start:s,end:e,
+    budget:parseFloat(document.getElementById('m-budget').value)||0,
+    realizado:parseFloat(document.getElementById('m-realizado').value)||0,
+    entrega:document.getElementById('m-entrega').value||'',
+    local:document.getElementById('m-local').value||'',
+    status:document.getElementById('m-status').value,
+    obs:document.getElementById('m-obs').value,
+  });
+  closeModal();render();
+}
+
+render();
+</script>
+</body>
+</html>
